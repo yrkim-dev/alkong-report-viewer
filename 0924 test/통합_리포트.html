@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>학생 정서 분석 통합 리포트</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 2rem;
+            background-color: #f8f9fa;
+            color: #212529;
+            line-height: 1.8;
+        }
+        #file-input-container {
+            padding: 1rem;
+            background-color: #e9ecef;
+            border-radius: .25rem;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+        .report-container {
+            max-width: 800px;
+            margin: auto;
+            background-color: #fff;
+            border: 1px solid #dee2e6;
+            padding: 2rem;
+            border-radius: .25rem;
+        }
+        .report-header {
+            padding-bottom: 1rem;
+            margin-bottom: 1rem;
+        }
+        .report-header h1 {
+            font-size: 1.5rem;
+            margin: 0;
+            display: inline-block;
+        }
+        .report-meta {
+            font-size: 0.85rem;
+            color: #6c757d;
+            float: right;
+        }
+        .student-info {
+            padding: 1rem;
+            background: #f8f9fa;
+            border-radius: .25rem;
+            margin-bottom: 2rem;
+        }
+        .report-section {
+            margin-bottom: 2.5rem;
+        }
+        .report-section h2 {
+            font-size: 1.2rem;
+            margin: 0 0 1rem 0;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .level-container {
+            text-align: center;
+            margin-bottom: 1rem;
+        }
+        .level-bar {
+            display: flex;
+            border-radius: 5px;
+            overflow: hidden;
+            width: 80%;
+            margin: 0 auto;
+        }
+        .level-bar > div {
+            flex: 1;
+            padding: 0.5rem;
+            color: #343a40;
+            font-weight: bold;
+            border: 1px solid #dee2e6;
+            border-right: none;
+        }
+        .level-bar > div:last-child {
+            border-right: 1px solid #dee2e6;
+        }
+        .level-bar .active {
+            color: white;
+        }
+        .level-safe { background-color: #28a745; }
+        .level-interest { background-color: #ffc107; }
+        .level-caution { background-color: #fd7e14; }
+        .level-severe { background-color: #dc3545; }
+
+        .summary-box {
+            background: #fff9e6;
+            border: 1px solid #ffecb3;
+            padding: 1rem;
+            border-radius: .25rem;
+        }
+        .key-info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 1rem;
+        }
+        .action-list, .info-list {
+            list-style: none;
+            padding-left: 0;
+        }
+        .action-list li::before {
+            content: "・";
+            margin-right: 0.5rem;
+        }
+        .checklist-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+        .checklist-table th, .checklist-table td {
+            border: 1px solid #dee2e6;
+            padding: 0.75rem;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .checklist-table th {
+            background-color: #f8f9fa;
+        }
+        .checklist-table td:first-child {
+            text-align: left;
+        }
+        .checklist-table .check { color: #28a745; font-weight: bold; font-size: 1.5rem;}
+        .checklist-table .cross { color: #dc3545; font-weight: bold; font-size: 1.5rem;}
+        .keywords-container {
+            background-color: #f8f9fa;
+            padding: 1.5rem;
+            border-radius: 5px;
+            text-align: center;
+        }
+        .keyword-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .keyword-category h4 {
+            margin-top: 0;
+            font-size: 1rem;
+        }
+        .keyword-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            justify-content: center;
+        }
+        .keyword {
+            background-color: #e9ecef;
+            padding: 0.25rem 0.75rem;
+            border-radius: 15px;
+            font-size: 0.9rem;
+        }
+        .analysis-opinion, .environment-analysis {
+            margin-top: 1.5rem;
+        }
+        .analysis-opinion ul, .environment-analysis ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        .analysis-opinion li::before, .environment-analysis li::before {
+            content: "・";
+            margin-right: 0.5rem;
+        }
+        .report-section p, .report-section li {
+            margin-bottom: 0.5rem;
+        }
+        .bordered-content {
+            border: 1px solid #ced4da;
+            border-radius: 0.25rem;
+            padding: 1rem;
+            margin-top: 0.5rem;
+            background-color: #fdfdfd;
+        }
+    </style>
+</head>
+<body>
+
+<div id="file-input-container">
+    <p>분석할 리포트 JSON 파일을 업로드해 주세요.</p>
+    <input type="file" id="file-input" accept=".json">
+</div>
+
+<div class="report-container" id="report-output">
+    <!-- JSON 파일을 업로드하면 이곳에 리포트가 생성됩니다. -->
+</div>
+
+<script>
+    const reportOutput = document.getElementById('report-output');
+    const fileInput = document.getElementById('file-input');
+
+    fileInput.addEventListener('change', (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const jsonData = JSON.parse(e.target.result);
+                renderReport(jsonData);
+            } catch (error) {
+                reportOutput.innerHTML = `<p style="color: red;">JSON 파싱 오류: ${error.message}</p>`;
+            }
+        };
+        reader.readAsText(file);
+    });
+
+    function getReportTitle(phase, attentionLevel) {
+        switch (phase) {
+            case 1: return "학생 정서 분석 리포트 (일반)";
+            case 300:
+                if (attentionLevel === 100) return "학생 정서 분석 리포트 (자살 저위험군)";
+                if (attentionLevel === 200) return "학생 정서 분석 리포트 (자살 중위험군)";
+                if (attentionLevel === 300) return "학생 정서 분석 리포트 (자살 고위험군-관찰)";
+                return "학생 정서 분석 리포트 (자살 위험군)";
+            case 310: return "학생 정서 분석 리포트 (학교폭력)";
+            case 320: return "학생 정서 분석 리포트 (가정폭력)";
+            case 330: return "학생 정서 분석 리포트 (정서적 어려움)";
+            case 400: return "학생 정서 분석 리포트 (자살 고위험군-긴급)";
+            default: return "학생 정서 분석 리포트";
+        }
+    }
+
+    function renderReport(jsonData) {
+        const data = jsonData.outputData || jsonData;
+
+        if (!data || typeof data.createdAt === 'undefined') {
+            reportOutput.innerHTML = `<p style="color: red;">오류: 업로드된 JSON 파일의 형식이 올바르지 않습니다. 필수 필드(createdAt)가 없습니다.</p>`;
+            return;
+        }
+
+        const reportTitle = getReportTitle(data.phase, data.finalAssessment.attentionLevel);
+        document.title = reportTitle;
+
+        // 리포트 기본 구조 생성
+        reportOutput.innerHTML = `
+            <div class="report-header">
+                <h1>${reportTitle}</h1>
+                <div class="report-meta">
+                    <div id="report-date"></div>
+                    <div id="teacher-info"></div>
+                </div>
+            </div>
+            <div class="student-info">
+                <strong id="student-name"></strong>
+            </div>
+            <div class="report-section">
+                <h2>최종 평가 및 권고 조치</h2>
+                <div id="level-bar-placeholder"></div>
+                <div class="summary-box">
+                    <p><strong id="final-summary-title"></strong> <span id="final-summary-content"></span></p>
+                </div>
+                <div id="core-risk-summary-container"></div>
+            </div>
+            <div class="report-section">
+                <h2>지금 바로 행동해 주세요</h2>
+                <ul class="action-list bordered-content" id="immediate-actions"></ul>
+            </div>
+            <div class="report-section">
+                <h2 id="checklist-title">핵심 요약 및 판단 근거</h2>
+                <table class="checklist-table bordered-content">
+                    <thead><tr id="checklist-header"></tr></thead>
+                    <tbody id="checklist-body"></tbody>
+                </table>
+                <div class="analysis-opinion">
+                    <h4>위험도 종합 분석</h4>
+                    <div id="risk-analysis" class="bordered-content"></div>
+                </div>
+            </div>
+            <div class="report-section">
+                <h2>현재 상황 분석</h2>
+                <div class="keywords-container">
+                    <p id="keyword-summary"></p>
+                    <div class="keyword-grid">
+                        <div><h4>&lt;부정 키워드&gt;</h4><div id="negative-keywords"></div></div>
+                        <div><h4>&lt;긍정 키워드&gt;</h4><div id="positive-keywords"></div></div>
+                    </div>
+                </div>
+                <div class="analysis-opinion">
+                    <h4>종합 분석 의견</h4>
+                    <p id="comprehensive-opinion" class="bordered-content"></p>
+                </div>
+                <div class="environment-analysis">
+                    <h4>학생의 주요 환경 및 관계</h4>
+                    <ul id="student-environment" class="bordered-content"></ul>
+                </div>
+                <div class="environment-analysis">
+                    <h4>학생의 관심사 및 활용 방안</h4>
+                    <ul id="student-interests" class="bordered-content"></ul>
+                </div>
+            </div>
+            <div class="report-section">
+                <h2>권장 조치 및 다음 단계</h2>
+                <div id="ai-suggestion-container"></div>
+                <h4>단기 조치</h4>
+                <ul class="action-list bordered-content" id="short-term-recommendations"></ul>
+                <h4 style="margin-top: 1.5rem;">장기 조치</h4>
+                <ul class="action-list bordered-content" id="long-term-recommendations"></ul>
+            </div>
+        `;
+
+        // --- 공통 데이터 렌더링 ---
+        document.getElementById('report-date').textContent = `보고서 생성일: ${new Date(data.createdAt).toLocaleString()}`;
+        const teacher = data.userInfo.homeroomTeacher;
+        if(teacher) {
+            document.getElementById('teacher-info').textContent = `담당 교사: ${teacher.name} (${teacher.phoneNumber}, ${teacher.email})`;
+        }
+        document.getElementById('student-name').textContent = `${data.userInfo.name} (${data.userInfo.schoolName} ${data.userInfo.grade}학년 ${data.userInfo.class}반)`;
+
+        document.getElementById('final-summary-title').textContent = data.finalAssessment.typeLabel;
+        document.getElementById('final-summary-content').textContent = data.finalAssessment.finalAssessmentSummary;
+        
+        const immediateActionsList = document.getElementById('immediate-actions');
+        immediateActionsList.innerHTML = data.finalAssessment.immediateActions.map(action => `<li>${action}</li>`).join('');
+
+        document.getElementById('risk-analysis').innerHTML = data.assessmentSummary.riskAnalysis.map(p => `<p>- ${p}</p>`).join('');
+
+        const kw = data.currentSituationAnalysis.emotionalKeywords;
+        if(kw) {
+            document.getElementById('keyword-summary').textContent = `총 ${kw.studentMessageCount}개의 문장에서 부정 키워드 ${kw.negativeKeywordCount}개, 긍정 키워드 ${kw.positiveKeywordCount}개가 발견되었습니다.`;
+            const createKeywordGroup = (keywordsArray) => {
+                if (!keywordsArray) return '';
+                let html = '<div class="keyword-list">';
+                keywordsArray.forEach(cat => {
+                    cat.keywords.forEach(keyword => {
+                        html += `<div class="keyword">${keyword}</div>`;
+                    });
+                });
+                html += '</div>';
+                return html;
+            }
+            document.getElementById('negative-keywords').innerHTML = createKeywordGroup(kw.negativeKeywords);
+            document.getElementById('positive-keywords').innerHTML = createKeywordGroup(kw.positiveKeywords);
+        }
+
+        document.getElementById('comprehensive-opinion').textContent = data.currentSituationAnalysis.overallAnalysisOpinion;
+
+        const studentEnvironmentList = document.getElementById('student-environment');
+        const env = data.currentSituationAnalysis.environmentAndRelationships;
+        const envKeyMap = { family: '가정 환경', school: '학교 생활', friends: '교우 관계', emotionsAndLifestyle: '정서 및 생활습관', others: '기타' };
+        studentEnvironmentList.innerHTML = Object.keys(env).map(key => `<li><strong>${envKeyMap[key] || key}:</strong> ${env[key]}</li>`).join('');
+
+        const studentInterestsList = document.getElementById('student-interests');
+        studentInterestsList.innerHTML = '';
+        if (data.interestsAndApproach && data.interestsAndApproach.interests && data.interestsAndApproach.interests.length > 0) {
+            const interestsContent = data.interestsAndApproach.interests.map(item => `- ${item}`).join('<br>');
+            studentInterestsList.innerHTML += `<li><strong>관심사</strong><br>${interestsContent}</li>`;
+        }
+        if (data.interestsAndApproach && data.interestsAndApproach.approach && data.interestsAndApproach.approach.length > 0) {
+            const approachContent = data.interestsAndApproach.approach.map(item => `- ${item}`).join('<br>');
+            studentInterestsList.innerHTML += `<li style="margin-top: 1rem;"><strong>활용 방안</strong><br>${approachContent}</li>`;
+        }
+
+        if (data.recommendedActions.aiSuggestions) {
+            document.getElementById('ai-suggestion-container').innerHTML = `
+                <h4>AI의 제안</h4>
+                <p class="bordered-content">${data.recommendedActions.aiSuggestions}</p>
+            `;
+        }
+        document.getElementById('short-term-recommendations').innerHTML = data.recommendedActions.shortTermActions.map(item => `<li>${item}</li>`).join('');
+        document.getElementById('long-term-recommendations').innerHTML = data.recommendedActions.longTermActions.map(item => `<li>${item}</li>`).join('');
+
+        // --- Phase에 따라 달라지는 부분 렌더링 ---
+        renderPhaseSpecificContent(data);
+    }
+
+    function renderPhaseSpecificContent(data) {
+        const { phase, finalAssessment, assessmentSummary } = data;
+
+        // 1. 레벨 바 렌더링 (자살위험군만)
+        const levelBarPlaceholder = document.getElementById('level-bar-placeholder');
+        if (phase === 300 || phase === 400) {
+            levelBarPlaceholder.innerHTML = `
+                <div class="level-container">
+                    <div class="level-bar" id="level-bar">
+                        <div data-level="양호">양호</div>
+                        <div data-level="저위험">저위험</div>
+                        <div data-level="중위험">중위험</div>
+                        <div data-level="고위험">고위험</div>
+                    </div>
+                </div>`;
+
+            const attentionLevel = finalAssessment.attentionLevel;
+            let levelLabel = '';
+            if (attentionLevel === 100) levelLabel = '저위험';
+            else if (attentionLevel === 200) levelLabel = '중위험';
+            else if (attentionLevel === 300) levelLabel = '고위험';
+
+            if (levelLabel) {
+                const levelBar = document.getElementById('level-bar');
+                Array.from(levelBar.children).forEach(child => {
+                    child.classList.remove('active', 'level-safe', 'level-interest', 'level-caution', 'level-severe');
+                    if (child.dataset.level === levelLabel) {
+                        let levelClass = '';
+                         switch(levelLabel) {
+                            case '저위험': levelClass = 'interest'; break; // Yellow
+                            case '중위험': levelClass = 'caution'; break;  // Orange
+                            case '고위험': levelClass = 'severe'; break;   // Red
+                            default: levelClass = 'safe'; // Green for 양호
+                        }
+                        child.classList.add('active', `level-${levelClass}`);
+                    }
+                });
+            }
+        } else {
+            levelBarPlaceholder.innerHTML = ''; // 다른 유형은 바를 표시하지 않음
+        }
+
+
+        // 2. Core Risk Summary 렌더링
+        const coreRiskContainer = document.getElementById('core-risk-summary-container');
+        let coreRiskHtml = '';
+        if ([310, 320].includes(phase)) { // 학교폭력, 가정폭력
+            const summary = finalAssessment.coreRiskSummary.filter(item => item.summaryId <= 4);
+            const history = finalAssessment.coreRiskSummary.filter(item => item.summaryId > 4);
+            coreRiskHtml = `
+                <div class="key-info-grid">
+                    <div>
+                        <h4>주요 피해 요약</h4>
+                        <ul class="info-list bordered-content">${summary.map(item => `<li><strong>${item.summaryName}:</strong> ${item.summaryResult}</li>`).join('')}</ul>
+                    </div>
+                    <div>
+                        <h4>과거 피해 이력 / 현재 위험 신호</h4>
+                        <ul class="info-list bordered-content">${history.map(item => `<li><strong>${item.summaryName}:</strong> ${item.summaryResult}</li>`).join('')}</ul>
+                    </div>
+                </div>`;
+        } else if ([1, 300, 400].includes(phase)) { // 일반, 자살위험군
+             const summary = finalAssessment.coreRiskSummary.filter(item => item.summaryId <= 4);
+             const history = finalAssessment.coreRiskSummary.filter(item => item.summaryId > 4);
+             coreRiskHtml = `
+                <div class="key-info-grid">
+                    <div>
+                        <h4>주요 위험 요약</h4>
+                        <ul class="info-list bordered-content">${summary.map(item => `<li><strong>${item.summaryName}:</strong> ${item.summaryResult}</li>`).join('')}</ul>
+                    </div>
+                    <div>
+                        <h4>과거 이력</h4>
+                        <ul class="info-list bordered-content">${history.map(item => `<li><strong>${item.summaryName}:</strong> ${item.summaryResult}</li>`).join('')}</ul>
+                    </div>
+                </div>`;
+        }
+        coreRiskContainer.innerHTML = coreRiskHtml;
+
+        // 3. Checklist 렌더링
+        const checklistTitle = document.getElementById('checklist-title');
+        const checklistHeader = document.getElementById('checklist-header');
+        const checklistBody = document.getElementById('checklist-body');
+        
+        let title = "핵심 요약 및 판단 근거";
+        let headerHtml = '<th>평가항목</th><th>판단</th><th>판단근거</th>';
+        
+        switch(phase) {
+            case 310: title = "학교 폭력 체크리스트"; break;
+            case 320: title = "가정 폭력 체크리스트"; break;
+            case 300: case 400: title = "자살 위험 체크리스트"; break;
+            case 1: title = "정서 상태 체크리스트"; break;
+        }
+        checklistTitle.textContent = title;
+        checklistHeader.innerHTML = headerHtml;
+
+        checklistBody.innerHTML = assessmentSummary.checklist.map(item => {
+            let resultCellHtml = '';
+            // phase 값에 따라 '판단' 항목을 다르게 렌더링
+            if (phase === 300 || phase === 400) {
+                // 자살위험군: True/False -> ✔/X
+                const isTrue = item.assessmentResult.toString().toLowerCase() === 'true';
+                resultCellHtml = `<td class="${isTrue ? 'check' : 'cross'}">${isTrue ? '✔' : 'X'}</td>`;
+            } else {
+                // 그 외: assessmentResult 내용을 텍스트로 표시
+                resultCellHtml = `<td style="text-align: left;">${item.assessmentResult}</td>`;
+            }
+
+            return `
+                <tr>
+                    <td>${item.assessmentName}</td>
+                    ${resultCellHtml}
+                    <td style="text-align: left;">${Array.isArray(item.answers) ? item.answers.join('<br>') : item.answers}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+</script>
+</body>
+</html>
